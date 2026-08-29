@@ -1,4 +1,3 @@
-use std::{convert, iter::Enumerate, rc::Rc};
 
 // [string] -> {string, string, string} -> {string, relation, note} -> 
 
@@ -7,17 +6,18 @@ struct Note {
     text: String,
 }
 
+type NoteRef = usize;
 
 #[derive(Debug)]
-struct Relation<'a>{
-    note_first: &'a Note, 
-    note_second: &'a Note,
+struct Relation {
+    note_first: NoteRef, 
+    note_second: NoteRef,
 }
 
 #[derive(Debug)]
-struct RelationInfo<'a>{
+struct RelationInfo {
     name: String,
-    registry: Vec<Relation<'a>>,
+    registry: Vec<Relation>,
 
 }
 #[derive(Debug)]
@@ -27,7 +27,7 @@ struct ArgsNoteCreate<T, R, F> {
     father_index: F,
 }
 type ArgsRaw = ArgsNoteCreate<Option<String>, Option<String>, Option<String>>;
-type Args <'a, 'b: 'a> = ArgsNoteCreate<Option<String>, Option<&'a RelationInfo<'b>>, Option<usize>>; // FIXME:
+type Args <'a> = ArgsNoteCreate<Option<String>, Option<&'a RelationInfo>, Option<usize>>; // FIXME:
 
 fn parse_note_creation() -> ArgsRaw {
     let mut result: ArgsRaw = ArgsRaw { text: None, relation: None, father_index: None };
@@ -57,9 +57,21 @@ fn parse_note_creation() -> ArgsRaw {
 
     result
 }
+
 fn main() {
     let mut notes_all: Vec<Note> = Vec::new();
     let mut relations_info_all: Vec<RelationInfo> = Vec::new();
+    relations_info_all.push(RelationInfo { name: "teste".to_owned(), registry: Vec::new()});
+
+    // creating sample notes
+    notes_all.push(Note { text: "note legal 1".to_owned() });
+    notes_all.push(Note { text: "aefpoaejfoij 2".to_owned() });
+    notes_all.push(Note { text: "vzlm legau 3".to_owned() });
+
+    relations_info_all[0].registry.push(Relation { note_first: 0, note_second: 1 });
+    relations_info_all[0].registry.push(Relation { note_first: 1, note_second: 2 });
+    
+
 
 
     let args_raw = parse_note_creation();
@@ -85,10 +97,15 @@ fn main() {
     }
 
     
+    dbg!(&notes_all);
     let father_index = args_raw.father_index.unwrap().parse();
     let Ok(father_index) = father_index else {
 
         println!("father index must be an integer");
+        return;
+    };
+    let Some(_) = notes_all.get(father_index) else {
+        println!("father doesnt exist");
         return;
     };
     let relation_name: String = args_raw.relation.unwrap();
@@ -117,10 +134,13 @@ fn main() {
 
     let note = Note { text: args.text.unwrap() };
     notes_all.push(note);
-    let father = notes_all.get(father_index);
+    //let father = notes_all.get(father_index);
+    let father_ref = father_index;
 
     let note_ref = notes_all.last().unwrap();
-    let relation = Relation { note_first: father.unwrap(), note_second: note_ref};
+    
+    let relation = Relation { note_first: father_ref, note_second: notes_all.iter().count()-1 };
+    assert!(relation.note_first != relation.note_second);
 
 
     dbg!(note_ref);
@@ -134,6 +154,22 @@ fn main() {
     // qual datastructure usar pra guardar as notas sem reallocar o vetor o tempo inteiro?
     // lista encadeada: o encadeamento representaria oq? se for a relação text-after, e quanto as
     // notas fora 
+    // TODO: mostrar todas as relações NOTACRIADA -> outranota
+
+    println!("{:?}", note_ref.text);
+    for r in relations_info_all {
+        for n in r.registry {
+            let note_first = &notes_all[n.note_first];
+            let note_second = &notes_all[n.note_second];
+            if !std::ptr::eq(note_first, note_ref){
+                continue;
+            }
+
+            println!("-> {:?}", String::from_iter(note_second.text.chars().skip(0).take(10)));
+            
+        }
+
+    } 
 
 
 }
