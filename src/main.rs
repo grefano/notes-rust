@@ -1,7 +1,7 @@
 
 // [string] -> {string, string, string} -> {string, relation, note} -> 
 
-use std::{cell::RefCell, env::args, iter::Flatten};
+use std::{cell::RefCell};
 
 #[derive(Debug)]
 struct Note {
@@ -29,7 +29,7 @@ struct ArgsNoteCreate<T, R, F> {
     father_index: F,
 }
 type ArgsRaw = ArgsNoteCreate<Option<String>, Option<String>, Option<String>>;
-type Args <'a> = ArgsNoteCreate<Option<String>, Option<&'a RelationInfo>, Option<usize>>; // FIXME:
+type Args <'a> = ArgsNoteCreate<String, Option<&'a RelationInfo>, Option<usize>>;
 
 fn parse_note_creation() -> ArgsRaw {
     let mut result: ArgsRaw = ArgsRaw { text: None, relation: None, father_index: None };
@@ -60,6 +60,36 @@ fn parse_note_creation() -> ArgsRaw {
     result
 }
 
+// FIXME: lifetime faz sentido aqui?
+// FIXME: é uma boa passar notes_all e relations_info_all?
+fn eval_args_note_creation<'a>(args_raw: ArgsRaw, notes_all: &'a Vec<Note>, relations_info_all: &'a Vec<RelationInfo>) -> Result<Args<'a>, String> {
+
+
+    let Some(text) = args_raw.text else {
+        return Err("note needs some text to be created".to_owned());
+    };
+    
+
+    let Ok(father_index) = args_raw.father_index.map(|i| i.parse::<usize>() ).transpose() else {
+        return Err("father index must be an integer".to_owned());
+    };
+        
+
+    let relation_kind = args_raw.relation.map(|r| relations_info_all.iter().find(|&x| x.name == r)).flatten();
+
+
+    let father_exists = father_index.map(|i| i < notes_all.iter().count());
+    if relation_kind.is_some() != (father_exists.is_some_and(|x| x == true)) {
+        return Err("both father and relation should be specified and exist, or none".to_owned());
+    }
+
+
+    Ok(Args { 
+        text: text,
+        relation: relation_kind, 
+        father_index: father_index,
+    })
+}
 fn main() {
     let mut notes_all: Vec<Note> = Vec::new();
     let mut relations_info_all: Vec<RelationInfo> = Vec::new();
@@ -79,58 +109,35 @@ fn main() {
 
     let args_raw = parse_note_creation();
 
+
+
     println!("note: {:?}", args_raw.text);
     println!("relation: {:?}", args_raw.relation);
     println!("father: {:?}", args_raw.father_index);
 
-
-    if args_raw.text == None {
-        println!("note needs some text to be created");
-        return;
-    }
+    let Args { text, relation: relation_kind, father_index } = 
+        match eval_args_note_creation(args_raw, &notes_all, &relations_info_all){
+            Ok(args) => args,
+            Err(msg) => {
+                println!("{}", msg);
+                return;
+            },
+        };
+    
     
 
-    let Ok(father_index) = args_raw.father_index.map(|i| i.parse::<usize>() ).transpose() else {
-        println!("father index must be an integer");
-        return;
 
-    };
-        
-
-    let relation_kind = args_raw.relation.map(|r| relations_info_all.iter().find(|&x| x.name == r)).flatten();
-
-
-    let father_exists = father_index.map(|i| i < notes_all.iter().count());
-    if relation_kind.is_some() != (father_exists.is_some_and(|x| x == true)) {
-        println!("both father and relation should be specified and exist, or none");
-        return;
-    }
-
-
-    let args: Args = Args { 
-        text: args_raw.text,
-        relation: relation_kind, 
-        father_index: father_index,
-    };
-
-    println!("note: {:?}", args.text);
-    println!("relation: {:?}", args.relation);
-    println!("father: {:?}", args.father_index);
-
-    let note = Note { text: args.text.unwrap() };
-    notes_all.push(note);
-
+    println!("note: {:?}", text);
+    println!("relation: {:?}", relation_kind);
+    println!("father: {:?}", father_index);
 
 
     let father_ref = father_index;
-
-    let note_ref = notes_all.last().unwrap();
-    
-
     if let Some(relation_kind) = relation_kind {
 
         let relation: Option<Relation> = if let Some(father_ref) = father_ref {
-            let rel = Relation { note_first: father_ref, note_second: notes_all.iter().count()-1 };
+            let rel = Relation { note_first: father_ref, note_second: notes_all.iter().count()}; // FIXME:
+            // assuming note_second is the last element
 
             assert!(rel.note_first != rel.note_second);
             relation_kind.registry.borrow_mut().push(rel.clone());
@@ -142,28 +149,36 @@ fn main() {
 
 
 
-        dbg!(note_ref);
         dbg!(relation);
 
 
     }
 
     
+    notes_all.push(Note {text});
 
+    let note_ref = notes_all.last().unwrap();
+        dbg!(note_ref);
     // qual datastructure usar pra guardar as notas sem reallocar o vetor o tempo inteiro?
     // lista encadeada: o encadeamento representaria oq? se for a relação text-after, e quanto as
     // notas fora 
-    // TODO: mostrar todas as relações NOTACRIADA -> outranota
 
-    println!("{:?}", note_ref.text);
+
+    dbg!(&notes_all);
+
+    println!("NOTE: {}", note_ref.text);
     for r in relations_info_all {
         for n in r.registry.borrow().iter(){
+            let note_first = &notes_all[n.note_first];
             let note_second = &notes_all[n.note_second];
-            if n.note_first != n.note_second{
+            if std::ptr::eq(note_second, note_ref){
+                println!("<- {}", String::from_iter(note_first.text.chars().skip(0).take(10)));
                 continue;
             }
-
-            println!("-> {:?}", String::from_iter(note_second.text.chars().skip(0).take(10)));
+            if std::ptr::eq(note_first, note_ref){
+                println!("-> {}", String::from_iter(note_second.text.chars().skip(0).take(10)));
+                continue;
+            }
             
         }
 
