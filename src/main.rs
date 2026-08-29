@@ -1,5 +1,4 @@
 
-// [string] -> {string, string, string} -> {string, relation, note} -> 
 
 use std::{cell::RefCell};
 
@@ -36,7 +35,6 @@ fn parse_note_creation() -> ArgsRaw {
     let mut argwhat: u8 = 0; 
 
     for (i, arg) in std::env::args().enumerate(){
-        dbg!(&arg);
         if i == 0 { continue; } // skip default first argument, which is the executable path
         if arg == "-"{
             argwhat+=1;
@@ -50,8 +48,8 @@ fn parse_note_creation() -> ArgsRaw {
         }
         if argwhat == 0{
             match &mut result.text {
-                Some(t) => t.push_str(arg.as_str()),
-                None => result.text = Some("".to_owned()),
+                Some(t) => t.push_str( format!(" {}", arg).as_str()),
+                None => result.text = Some(arg),
             }
         }
 
@@ -104,16 +102,10 @@ fn main() {
     relations_info_all[0].registry.borrow_mut().push(Relation { note_first: 1, note_second: 2 });
     
 
-    dbg!(&notes_all);
 
 
     let args_raw = parse_note_creation();
 
-
-
-    println!("note: {:?}", args_raw.text);
-    println!("relation: {:?}", args_raw.relation);
-    println!("father: {:?}", args_raw.father_index);
 
     let Args { text, relation: relation_kind, father_index } = 
         match eval_args_note_creation(args_raw, &notes_all, &relations_info_all){
@@ -123,8 +115,6 @@ fn main() {
                 return;
             },
         };
-    
-    
 
 
     println!("note: {:?}", text);
@@ -132,39 +122,28 @@ fn main() {
     println!("father: {:?}", father_index);
 
 
-    let father_ref = father_index;
-    if let Some(relation_kind) = relation_kind {
+    {
 
-        let relation: Option<Relation> = if let Some(father_ref) = father_ref {
-            let rel = Relation { note_first: father_ref, note_second: notes_all.iter().count()}; // FIXME:
-            // assuming note_second is the last element
+        let father_ref = father_index;
+        if let Some(relation_kind) = relation_kind {
+            if let Some(father_ref) = father_ref {
+                let rel = Relation { note_first: father_ref, note_second: notes_all.iter().count()}; // FIXME: assuming note_second is the last element
 
-            assert!(rel.note_first != rel.note_second);
-            relation_kind.registry.borrow_mut().push(rel.clone());
-
-            Some(rel)
-        } else {
-            None
-        };
-
-
-
-        dbg!(relation);
-
-
+                assert!(rel.note_first != rel.note_second);
+                relation_kind.registry.borrow_mut().push(rel.clone());
+            }
+        }
     }
 
     
     notes_all.push(Note {text});
 
     let note_ref = notes_all.last().unwrap();
-        dbg!(note_ref);
     // qual datastructure usar pra guardar as notas sem reallocar o vetor o tempo inteiro?
     // lista encadeada: o encadeamento representaria oq? se for a relação text-after, e quanto as
     // notas fora 
 
 
-    dbg!(&notes_all);
 
     println!("NOTE: {}", note_ref.text);
     for r in relations_info_all {
