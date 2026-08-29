@@ -1,6 +1,12 @@
 
 
-use std::{cell::RefCell};
+// qual datastructure usar pra guardar as notas sem reallocar o vetor o tempo inteiro?
+// lista encadeada: o encadeamento representaria oq? se for a relação text-after, e quanto as notas fora 
+
+
+
+
+use std::{cell::RefCell, sync::{LazyLock, Mutex}};
 
 #[derive(Debug)]
 struct Note {
@@ -58,9 +64,7 @@ fn parse_note_creation() -> ArgsRaw {
     result
 }
 
-// FIXME: lifetime faz sentido aqui?
-// FIXME: é uma boa passar notes_all e relations_info_all?
-fn eval_args_note_creation<'a>(args_raw: ArgsRaw, notes_all: &'a Vec<Note>, relations_info_all: &'a Vec<RelationInfo>) -> Result<Args<'a>, String> {
+fn eval_args_note_creation<'a>(args_raw: ArgsRaw, notes: &Vec<Note>, relations_infos: &'a Vec<RelationInfo>) -> Result<Args<'a>, String> {
 
 
     let Some(text) = args_raw.text else {
@@ -73,10 +77,10 @@ fn eval_args_note_creation<'a>(args_raw: ArgsRaw, notes_all: &'a Vec<Note>, rela
     };
         
 
-    let relation_kind = args_raw.relation.map(|r| relations_info_all.iter().find(|&x| x.name == r)).flatten();
+    let relation_kind = args_raw.relation.map(|r| relations_infos.iter().find(move |&x| x.name == r)).flatten();
 
 
-    let father_exists = father_index.map(|i| i < notes_all.iter().count());
+    let father_exists = father_index.map(|i| i < notes.iter().count());
     if relation_kind.is_some() != (father_exists.is_some_and(|x| x == true)) {
         return Err("both father and relation should be specified and exist, or none".to_owned());
     }
@@ -88,27 +92,15 @@ fn eval_args_note_creation<'a>(args_raw: ArgsRaw, notes_all: &'a Vec<Note>, rela
         father_index: father_index,
     })
 }
-fn main() {
-    let mut notes_all: Vec<Note> = Vec::new();
-    let mut relations_info_all: Vec<RelationInfo> = Vec::new();
-    relations_info_all.push(RelationInfo { name: "teste".to_owned(), registry: RefCell::new(Vec::new())});
-
-    // creating sample notes
-    notes_all.push(Note { text: "note legal 1".to_owned() });
-    notes_all.push(Note { text: "aefpoaejfoij 2".to_owned() });
-    notes_all.push(Note { text: "vzlm legau 3".to_owned() });
-
-    relations_info_all[0].registry.borrow_mut().push(Relation { note_first: 0, note_second: 1 });
-    relations_info_all[0].registry.borrow_mut().push(Relation { note_first: 1, note_second: 2 });
-    
-
-
+fn cli_create_note() -> () {
+    let mut notes = NOTES.lock().unwrap();
+    let relations_infos = RELATIONS_INFOS.lock().unwrap();
 
     let args_raw = parse_note_creation();
 
 
     let Args { text, relation: relation_kind, father_index } = 
-        match eval_args_note_creation(args_raw, &notes_all, &relations_info_all){
+        match eval_args_note_creation(args_raw, &notes, &relations_infos){
             Ok(args) => args,
             Err(msg) => {
                 println!("{}", msg);
@@ -122,39 +114,34 @@ fn main() {
     println!("father: {:?}", father_index);
 
 
-    {
+    if let Some(relation_kind) = relation_kind {
+        if let Some(father_ref) = father_index {
+            let rel = Relation { note_first: father_ref, note_second: notes.iter().count()}; // FIXME: assuming note_second is the last element
 
-        let father_ref = father_index;
-        if let Some(relation_kind) = relation_kind {
-            if let Some(father_ref) = father_ref {
-                let rel = Relation { note_first: father_ref, note_second: notes_all.iter().count()}; // FIXME: assuming note_second is the last element
-
-                assert!(rel.note_first != rel.note_second);
-                relation_kind.registry.borrow_mut().push(rel.clone());
-            }
+            assert!(rel.note_first != rel.note_second);
+            relation_kind.registry.borrow_mut().push(rel.clone());
         }
     }
 
     
-    notes_all.push(Note {text});
+    notes.push(Note {text});
 
-    let note_ref = notes_all.last().unwrap();
-    // qual datastructure usar pra guardar as notas sem reallocar o vetor o tempo inteiro?
-    // lista encadeada: o encadeamento representaria oq? se for a relação text-after, e quanto as
-    // notas fora 
+    print_note(notes.last().unwrap(), &notes, &relations_infos);
 
+}
 
-
-    println!("NOTE: {}", note_ref.text);
-    for r in relations_info_all {
+fn print_note<'a>(note: &Note, notes: &Vec<Note>, relations_infos: &'a Vec<RelationInfo>){
+    println!("NOTE: {}", note.text);
+    for r in relations_infos.iter() {
+    
         for n in r.registry.borrow().iter(){
-            let note_first = &notes_all[n.note_first];
-            let note_second = &notes_all[n.note_second];
-            if std::ptr::eq(note_second, note_ref){
+            let note_first = &notes[n.note_first];
+            let note_second = &notes[n.note_second];
+            if std::ptr::eq(note_second, note){
                 println!("<- {}", String::from_iter(note_first.text.chars().skip(0).take(10)));
                 continue;
             }
-            if std::ptr::eq(note_first, note_ref){
+            if std::ptr::eq(note_first, note){
                 println!("-> {}", String::from_iter(note_second.text.chars().skip(0).take(10)));
                 continue;
             }
@@ -162,7 +149,30 @@ fn main() {
         }
 
     } 
+}
 
+fn create_sample_notes_and_relations<'a>(){
+
+    let mut notes = NOTES.lock().unwrap();
+    let mut relations_infos = RELATIONS_INFOS.lock().unwrap();
+    // creating sample notes
+    notes.push(Note { text: "note legal 1".to_owned() });
+    notes.push(Note { text: "aefpoaejfoij 2".to_owned() });
+    notes.push(Note { text: "vzlm legau 3".to_owned() });
+   
+
+    relations_infos.push(RelationInfo { name: "teste".to_owned(), registry: RefCell::new(Vec::new())});
+    relations_infos[0].registry.borrow_mut().push(Relation { note_first: 0, note_second: 1 });
+    relations_infos[0].registry.borrow_mut().push(Relation { note_first: 1, note_second: 2 });
+}
+
+static NOTES: LazyLock<Mutex<Vec<Note>>> = LazyLock::new(|| {Mutex::new(Vec::new())});
+static RELATIONS_INFOS: LazyLock<Mutex<Vec<RelationInfo>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+
+fn main() {
+
+    create_sample_notes_and_relations();
+    cli_create_note();
 
 }
 
