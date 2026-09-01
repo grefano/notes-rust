@@ -6,7 +6,9 @@
 
 
 
-use std::{cell::RefCell, sync::{LazyLock, Mutex}};
+use std::{cell::RefCell, default, fmt::format, io::{self, BufRead}, iter::Enumerate, sync::{LazyLock, Mutex}};
+
+use crate::UIOption::{CreateNote, Quit, RelationDown, RelationUp, ShowNotes};
 
 #[derive(Debug)]
 struct Note {
@@ -36,7 +38,36 @@ struct ArgsNoteCreate<T, R, F> {
 type ArgsRaw = ArgsNoteCreate<Option<String>, Option<String>, Option<String>>;
 type Args <'a> = ArgsNoteCreate<String, Option<&'a RelationInfo>, Option<usize>>;
 
-fn parse_note_creation() -> ArgsRaw {
+fn input_note_creation_scan() -> ArgsRaw {
+    fn strip(str: String) -> String {
+        str.strip_suffix("\n").unwrap().to_owned()
+    }
+    let mut result: ArgsRaw = ArgsRaw { text: None, relation: None, father_index: None };
+    
+    println!("note:");
+    let mut in_note = String::new();
+    io::stdin().read_line(&mut in_note).expect("failed to read line");
+
+    println!("relation:");
+    let mut in_relation = String::new();
+    io::stdin().read_line(&mut in_relation).expect("failed to read line");
+
+    println!("father index:");
+    let mut in_father_index = String::new();
+    io::stdin().read_line(&mut in_father_index).expect("failed to read line");
+
+    in_note = strip(in_note);
+    in_relation = strip(in_relation);
+    in_father_index = strip(in_father_index);
+
+    result.text = Some(in_note);
+    result.relation = Some(in_relation);
+    result.father_index = Some(in_father_index);
+    dbg!(&result);
+
+    result
+}
+fn input_note_creation_args() -> ArgsRaw {
     let mut result: ArgsRaw = ArgsRaw { text: None, relation: None, father_index: None };
     let mut argwhat: u8 = 0; 
 
@@ -92,19 +123,16 @@ fn eval_args_note_creation<'a>(args_raw: ArgsRaw, notes: &Vec<Note>, relations_i
         father_index: father_index,
     })
 }
-fn cli_create_note() -> () {
+fn cli_create_note(args_raw: ArgsRaw) -> Option<NoteRef> {
     let mut notes = NOTES.lock().unwrap();
     let relations_infos = RELATIONS_INFOS.lock().unwrap();
-
-    let args_raw = parse_note_creation();
-
 
     let Args { text, relation: relation_kind, father_index } = 
         match eval_args_note_creation(args_raw, &notes, &relations_infos){
             Ok(args) => args,
             Err(msg) => {
                 println!("{}", msg);
-                return;
+                return None;
             },
         };
 
@@ -128,6 +156,8 @@ fn cli_create_note() -> () {
 
     print_note(notes.last().unwrap(), &notes, &relations_infos);
 
+
+    Some(notes.iter().count())
 }
 
 fn print_note<'a>(note: &Note, notes: &Vec<Note>, relations_infos: &'a Vec<RelationInfo>){
@@ -166,13 +196,145 @@ fn create_sample_notes_and_relations<'a>(){
     relations_infos[0].registry.borrow_mut().push(Relation { note_first: 1, note_second: 2 });
 }
 
+fn print_notes_by_relation(note: NoteRef, notes: &Vec<Note>, relation_info: &RelationInfo) {
+    let mut first = note;
+    for r in relation_info.registry.borrow().iter() {
+        if r.note_first != first {
+            continue;
+        }
+
+        let note_second = &notes[r.note_second];
+        println!("- {}", note_second.text);
+        first = r.note_second;
+
+    }
+}
+
+fn ui_prompt() {
+    println!("1: create note");
+    println!("2: up note");
+    println!("3: down note");
+    println!("4: show notes");
+    println!("0: quit");
+}
+fn input_option() -> usize {
+
+    let mut in_option = String::new();
+    io::stdin().read_line(&mut in_option).expect("failed to read line");
+    in_option = in_option.strip_suffix("\n").unwrap().to_owned();
+    println!("option {}", in_option);
+
+    match in_option.parse::<usize>() {
+        Ok(o) => o,
+        Err(err) => {
+            println!("{}", err);
+            0
+        },
+        
+    }
+
+
+    
+    
+
+}
+#[derive(Debug)]
+enum UIOption {
+    Quit,
+    CreateNote,
+    RelationUp,
+    RelationDown,
+    ShowNotes,
+}
+impl TryFrom<usize> for UIOption {
+    type Error = &'static str;
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        println!("value {}", value);
+        match value {
+            0 => Ok(UIOption::Quit),
+            1 => Ok(UIOption::CreateNote),
+            2 => Ok(UIOption::RelationUp),
+            3 => Ok(UIOption::RelationDown),
+            4 => Ok(UIOption::ShowNotes),
+            _ => Err("invalid option"),
+
+        } 
+    }
+}
+
 static NOTES: LazyLock<Mutex<Vec<Note>>> = LazyLock::new(|| {Mutex::new(Vec::new())});
 static RELATIONS_INFOS: LazyLock<Mutex<Vec<RelationInfo>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+
+struct CtxUI {
+    selected_note: NoteRef,
+}
+
+
+// FIXME: duas responsabilidades: mapear enum pra função certa; rodar função de cada opção
+fn run_input_option(option: UIOption, selected_note: &mut usize) -> bool {
+    match option {
+        CreateNote => {
+            let args_raw = input_note_creation_scan();
+            if let Some(n) = cli_create_note(args_raw){
+                *selected_note = n;
+            }
+
+
+        },
+        RelationUp | RelationDown => {
+            if let RelationDown = option {
+                *selected_note-=1;
+            } else {
+                *selected_note+=1;
+            }
+            let notes = NOTES.lock().unwrap();
+            //let relations_infos = RELATIONS_INFOS.lock().unwrap();
+            println!("selected {}: {}", selected_note, notes[*selected_note].text);
+            //print_notes_by_relation(ctx_ui.selected_note, &notes, &relations_infos[0]);
+        },
+        ShowNotes => {
+
+            let notes = NOTES.lock().unwrap();
+            for n in notes.iter() {
+                println!("- {}", n.text)
+
+            }
+        },
+        Quit => {
+            return false
+        }
+
+    }
+    true
+}
+
 
 fn main() {
 
     create_sample_notes_and_relations();
-    cli_create_note();
+
+    let args_raw = input_note_creation_args();
+    cli_create_note(args_raw);
+    
+    let mut ctx_ui = CtxUI { selected_note: 0 };
+    loop {
+        ui_prompt();
+        let in_options = input_option();
+        let option = UIOption::try_from(in_options);
+
+        // match input_option(UIOption) -> UIOption
+        dbg!(&option);
+
+        
+        if let Ok(o) = option {
+            if run_input_option(o, &mut ctx_ui.selected_note) == false {
+                return;
+            }
+        } else {
+            println!("invalid option");
+        }
+
+    }
 
 }
 
