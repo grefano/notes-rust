@@ -246,6 +246,7 @@ enum UIOption {
     RelationDown,
     ShowNotes,
 }
+
 impl TryFrom<usize> for UIOption {
     type Error = &'static str;
     fn try_from(value: usize) -> Result<Self, Self::Error> {
@@ -269,36 +270,48 @@ struct CtxUI {
     selected_note: NoteRef,
 }
 
+impl CtxUI {
+    fn show_notes(&self) {
+        let notes = NOTES.lock().unwrap();
+        for n in notes.iter() {
+            println!("- {}", n.text)
 
-// FIXME: duas responsabilidades: mapear enum pra função certa; rodar função de cada opção
-fn run_input_option(option: UIOption, selected_note: &mut usize) -> bool {
+        }
+    }
+    fn create_note(&mut self) {
+
+        let args_raw = input_note_creation_scan();
+        if let Some(n) = cli_create_note(args_raw){
+            self.selected_note = n;
+        }
+    }
+    fn relation_step(&mut self, step: isize) {
+        let notes = NOTES.lock().unwrap();
+
+        let delta = self.selected_note as isize + step;
+        self.selected_note = delta.clamp(0, notes.iter().count() as isize) as usize;
+
+        let notes = NOTES.lock().unwrap();
+        //let relations_infos = RELATIONS_INFOS.lock().unwrap();
+        println!("selected {}: {}", self.selected_note, notes[self.selected_note].text);
+        //print_notes_by_relation(ctx_ui.selected_note, &notes, &relations_infos[0]);
+
+    }
+}
+
+fn run_input_option(option: UIOption, ui: &mut CtxUI) -> bool {
     match option {
         CreateNote => {
-            let args_raw = input_note_creation_scan();
-            if let Some(n) = cli_create_note(args_raw){
-                *selected_note = n;
-            }
-
-
+            ui.create_note();
         },
-        RelationUp | RelationDown => {
-            if let RelationDown = option {
-                *selected_note-=1;
-            } else {
-                *selected_note+=1;
-            }
-            let notes = NOTES.lock().unwrap();
-            //let relations_infos = RELATIONS_INFOS.lock().unwrap();
-            println!("selected {}: {}", selected_note, notes[*selected_note].text);
-            //print_notes_by_relation(ctx_ui.selected_note, &notes, &relations_infos[0]);
+        RelationUp => {
+            ui.relation_step(-1);
+        },
+        RelationDown => {
+            ui.relation_step(1);
         },
         ShowNotes => {
-
-            let notes = NOTES.lock().unwrap();
-            for n in notes.iter() {
-                println!("- {}", n.text)
-
-            }
+            ui.show_notes();
         },
         Quit => {
             return false
@@ -327,7 +340,7 @@ fn main() {
 
         
         if let Ok(o) = option {
-            if run_input_option(o, &mut ctx_ui.selected_note) == false {
+            if run_input_option(o, &mut ctx_ui) == false {
                 return;
             }
         } else {
