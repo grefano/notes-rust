@@ -289,9 +289,8 @@ impl CtxUI {
         let notes = NOTES.lock().unwrap();
 
         let delta = self.selected_note as isize + step;
-        self.selected_note = delta.clamp(0, notes.iter().count() as isize) as usize;
+        self.selected_note = delta.clamp(0, notes.iter().count() as isize - 1) as usize;
 
-        let notes = NOTES.lock().unwrap();
         //let relations_infos = RELATIONS_INFOS.lock().unwrap();
         println!("selected {}: {}", self.selected_note, notes[self.selected_note].text);
         //print_notes_by_relation(ctx_ui.selected_note, &notes, &relations_infos[0]);
@@ -300,6 +299,7 @@ impl CtxUI {
 }
 
 fn run_input_option(option: UIOption, ui: &mut CtxUI) -> bool {
+    println!("run input");
     match option {
         CreateNote => {
             ui.create_note();
@@ -340,7 +340,9 @@ fn main() {
 
         
         if let Ok(o) = option {
+            dbg!(&o);
             if run_input_option(o, &mut ctx_ui) == false {
+                println!("quit");
                 return;
             }
         } else {
