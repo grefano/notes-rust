@@ -1,4 +1,5 @@
 
+// TODO: clean ui.rs up
 
 // qual datastructure usar pra guardar as notas sem reallocar o vetor o tempo inteiro?
 // lista encadeada: o encadeamento representaria oq? se for a relação text-after, e quanto as notas fora 
@@ -16,9 +17,10 @@ main_clivis -> command line output vistiro
 ? compilador de CLI faz sentido? existe algo no algoritmo de parsing q poderia ser otimizado em runtime mas não em compiletime (qnd os programadores ainda não decidiram como vai ser a estrutura de comandos) ? não é pra presumir q o user digitou certo
 */
 
-use iced::widget::shader::wgpu::hal::auxil::db;
 use iced::widget::{Column, button, text, column};
 
+mod cli;
+use crate::cli::*;
 mod ui;
 use crate::ui::*;
 mod model;
@@ -113,39 +115,9 @@ impl Counter {
         }
     }
 }
-fn get_flags_all(args: Vec<String>) -> (Vec<String>, Vec<String>){
-    let mut flags = Vec::new();
-    let mut otherargs = Vec::new();
-
-    for arg in args {
-        if let None = arg.find("--") {
-            flags.push(arg);
-        } else {
-            otherargs.push(arg);
-        }
-    }
-    
-    (flags, otherargs)
-}
-fn extract_argument(args: Vec<String>, arg: String, predicate: fn(String) -> bool) -> Option<Vec<String>>{
-    let mut inner_args: Option<Vec<String>> = None;
-    for a in args {
-        if let Some(ref mut y) = inner_args {
-            if predicate(a.clone()) {
-                y.push(a);
-            }
-        } else {
-            if a == arg {
-                inner_args = Some(Vec::new());
-            }
-        }
-        
-    }
-    inner_args
-}
 
 
-fn cli() {
+fn cli_loop() {
 
     let mut ctx_ui = CtxUI { selected_note: 0 };
     loop {
@@ -158,7 +130,7 @@ fn cli() {
 
         if let Ok(o) = option {
             dbg!(&o);
-            if run_input_option(o, &mut ctx_ui) == false {
+            if run_cli_input_option(o, &mut ctx_ui) == false {
                 println!("quit");
                 return;
             }
@@ -169,70 +141,29 @@ fn cli() {
     }
 }
 
-fn gui() {
+fn gui_loop() {
+    loop{
 
-        
-        let counter = Counter { value: 0};
-
-        loop{
-
-            iced::run("title",Counter::update, Counter::view);
-        }
-}
-
-fn found_arg_gui(_: &mut impl Iterator<Item = String>) {
-    println!("found arg --gui");
-}
-fn found_arg_note_creation(args: &mut impl Iterator<Item = String>){
-    println!("found arg notecreation");
-    let args_raw = input_note_creation_args(args);
-    cli_create_note(args_raw);
-}
-struct CtxOptions {
-    gui: bool, // as opposed to cli
-}
-
-fn cli_visitor(args: &mut impl Iterator<Item = String>, ctx_options: &mut CtxOptions){
-    while let Some(a) = args.next(){
-        dbg!(&a);
-        if a == "--gui" {
-            ctx_options.gui = true;
-            found_arg_gui(args); // 'found' e não 'gui' diretamente pq nao pode entrar no loop infinito agora
-        } else {
-            found_arg_note_creation(args);
-        }
-
+        iced::run("title",Counter::update, Counter::view);
     }
-
-
-
 }
+
 
 pub fn main() {
 
     let mut ctx_options = CtxOptions{gui: false};
     let args: Vec<String> = std::env::args().collect();
-    cli_visitor(&mut args.into_iter(), &mut ctx_options);
+    cli_visitor(&mut args.into_iter().skip(1), &mut ctx_options);
 
     create_sample_notes_and_relations();
 
 
+    dbg!(&ctx_options);
     if ctx_options.gui {
-        gui();
+        gui_loop();
     } else {
-        cli();
+        cli_loop();
     }
-    // \-> run_arg_flag_gui -> gui
-    // \-> run_arg_create_note -> ()(ArgsRaw) -> (ArgsRaw) cli_create_note
-
-    //if true{
-    //    gui(args);
-    //} else {
-    //    let args_cli = std::iter::;
-    //    cli(args_cli);
-    //
-    //}
-    //
 
 
 }
