@@ -76,11 +76,12 @@ pub fn input_note_creation_scan() -> ArgsRaw {
 
     result
 }
-pub fn input_note_creation_args(args: Vec<String>) -> ArgsRaw {
+pub fn input_note_creation_args(args: &mut impl Iterator<Item = String>) -> ArgsRaw {
     let mut result: ArgsRaw = ArgsRaw { text: None, relation: None, father_index: None };
     let mut argwhat: u8 = 0; 
 
-    for (i, arg) in args.iter().enumerate(){
+    for (i, arg) in args.enumerate(){
+        println!("found a");
         if i == 0 { continue; } // skip default first argument, which is the executable path
         if arg == "-"{
             argwhat+=1;

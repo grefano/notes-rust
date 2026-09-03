@@ -3,6 +3,19 @@
 // qual datastructure usar pra guardar as notas sem reallocar o vetor o tempo inteiro?
 // lista encadeada: o encadeamento representaria oq? se for a relação text-after, e quanto as notas fora 
 
+/*
+como criar um cli-visitor q passa a responsabilidade de parsear comandos pra um parser especifico
+- como fazer o visitor pai (ret) continuar iterando ignorando os argumentos do visitor filho
+    - 1/ guardar index com a iteração dos visitor incrementando ele, então no final do visitor filho o index vai ter pulado
+        ! mas aí a função input_note_creation_args ia precisar usar a interface do cli-visitor, oq nao faz sentido
+mockup:
+main_clivis -> command line output vistiro
+
+
+
+? compilador de CLI faz sentido? existe algo no algoritmo de parsing q poderia ser otimizado em runtime mas não em compiletime (qnd os programadores ainda não decidiram como vai ser a estrutura de comandos) ? não é pra presumir q o user digitou certo
+*/
+
 use iced::widget::shader::wgpu::hal::auxil::db;
 use iced::widget::{Column, button, text, column};
 
@@ -114,18 +127,6 @@ fn get_flags_all(args: Vec<String>) -> (Vec<String>, Vec<String>){
     
     (flags, otherargs)
 }
-fn cli_visitor(args: Vec<String>){
-    for a in args {
-        if a == "--gui" {
-            
-        } else {
-            cli_visitor(args);
-        }
-    }
-
-
-
-}
 fn extract_argument(args: Vec<String>, arg: String, predicate: fn(String) -> bool) -> Option<Vec<String>>{
     let mut inner_args: Option<Vec<String>> = None;
     for a in args {
@@ -144,9 +145,7 @@ fn extract_argument(args: Vec<String>, arg: String, predicate: fn(String) -> boo
 }
 
 
-fn cli(args: Vec<String>) {
-    let args_raw = input_note_creation_args(args);
-    cli_create_note(args_raw);
+fn cli() {
 
     let mut ctx_ui = CtxUI { selected_note: 0 };
     loop {
@@ -181,46 +180,59 @@ fn gui() {
         }
 }
 
-fn cli_arg_flag_gui(arg: String) {
-    if (arg == "--gui"){
+fn found_arg_gui(_: &mut impl Iterator<Item = String>) {
+    println!("found arg --gui");
+}
+fn found_arg_note_creation(args: &mut impl Iterator<Item = String>){
+    println!("found arg notecreation");
+    let args_raw = input_note_creation_args(args);
+    cli_create_note(args_raw);
+}
+struct CtxOptions {
+    gui: bool, // as opposed to cli
+}
+
+fn cli_visitor(args: &mut impl Iterator<Item = String>, ctx_options: &mut CtxOptions){
+    while let Some(a) = args.next(){
+        dbg!(&a);
+        if a == "--gui" {
+            ctx_options.gui = true;
+            found_arg_gui(args); // 'found' e não 'gui' diretamente pq nao pode entrar no loop infinito agora
+        } else {
+            found_arg_note_creation(args);
+        }
 
     }
+
+
 
 }
 
-/*
-como criar um cli-visitor q passa a responsabilidade de parsear comandos pra um parser especifico
-- como fazer o visitor pai (ret) continuar iterando ignorando os argumentos do visitor filho
-    - 1/ guardar index com a iteração dos visitor incrementando ele, então no final do visitor filho o index vai ter pulado
-        ! mas aí a função input_note_creation_args ia precisar usar a interface do cli-visitor, oq nao faz sentido
-mockup:
-main_clivis -> command line output vistiro
-
-
-
-? compilador de CLI faz sentido? existe algo no algoritmo de parsing q poderia ser otimizado em runtime mas não em compiletime (qnd os programadores ainda não decidiram como vai ser a estrutura de comandos) ? não é pra presumir q o user digitou certo
-*/
-
-
 pub fn main() {
+
+    let mut ctx_options = CtxOptions{gui: false};
     let args: Vec<String> = std::env::args().collect();
+    cli_visitor(&mut args.into_iter(), &mut ctx_options);
+
     create_sample_notes_and_relations();
 
 
-    let flag_gui = extract_argument(args.clone(), "--gui".to_owned(), |arg| false);
-    dbg!(flag_gui);
-
-    cli_visitor(args);
-
-    let args_gui = ;
-    let args_cli = ;
-    if  {
+    if ctx_options.gui {
         gui();
     } else {
-        cli(args_cli);
-
+        cli();
     }
+    // \-> run_arg_flag_gui -> gui
+    // \-> run_arg_create_note -> ()(ArgsRaw) -> (ArgsRaw) cli_create_note
 
+    //if true{
+    //    gui(args);
+    //} else {
+    //    let args_cli = std::iter::;
+    //    cli(args_cli);
+    //
+    //}
+    //
 
 
 }
