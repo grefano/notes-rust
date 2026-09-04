@@ -10,11 +10,9 @@ fn found_arg_gui(_: &mut impl Iterator<Item = String>) {
 }
 fn found_arg_note_creation(args: &mut impl Iterator<Item = String>){
     println!("found arg notecreation");
-    let notes = NOTES.lock().unwrap();
-    let relations_infos = RELATIONS_INFOS.lock().unwrap();
 
     let args_raw = input_note_creation_args(args);
-    let args = eval_args_note_creation(args_raw, &notes, &relations_infos);
+    let args = eval_args_note_creation(args_raw);
     if let Ok(x) = args {
         create_note(x);
     }
@@ -103,11 +101,8 @@ pub fn run_cli_input_option(option: UIOption, ui: &mut CtxUI) -> bool {
     println!("run input");
     match option {
         UIOption::CreateNote => {
-            let notes = NOTES.lock().unwrap();
-            let relations_infos = RELATIONS_INFOS.lock().unwrap();
-
             let args_raw = input_note_creation_scan();
-            let args = eval_args_note_creation(args_raw, &notes, &relations_infos);
+            let args = eval_args_note_creation(args_raw);
             if let Ok(args) = args {
                 ui.create_note(args);
             }
@@ -187,8 +182,10 @@ pub fn input_note_creation_args(args: &mut impl Iterator<Item = String>) -> Args
     result
 }
 
-pub fn eval_args_note_creation<'a>(args_raw: ArgsRaw, notes: &Vec<Note>, relations_infos: &'a Vec<RelationInfo>) -> Result<ArgsNoteCreate<'a>, String> {
+pub fn eval_args_note_creation<'a>(args_raw: ArgsRaw) -> Result<ArgsNoteCreate, String> {
 
+    let notes = NOTES.lock().unwrap();
+    let relations_infos = RELATIONS_INFOS.lock().unwrap();
 
     let Some(text) = args_raw.text else {
         return Err("note needs some text to be created".to_owned());
@@ -200,7 +197,12 @@ pub fn eval_args_note_creation<'a>(args_raw: ArgsRaw, notes: &Vec<Note>, relatio
     };
         
 
-    let relation_kind = args_raw.relation.map(|r| relations_infos.iter().find(move |&x| x.name == r)).flatten();
+    // TODO: abstract 'get actual reference by reference' instead of returning the usize
+    let relation_kind = args_raw.relation.map(|r| relations_infos.iter().position(move |x|  x.name == r)).flatten();
+    let mut relation_info_ref = None;
+    if let Some(index) = relation_kind {
+        relation_info_ref = Some(index);
+    }
 
 
     let father_exists = father_index.map(|i| i < notes.iter().count());
@@ -211,7 +213,7 @@ pub fn eval_args_note_creation<'a>(args_raw: ArgsRaw, notes: &Vec<Note>, relatio
 
     Ok(ArgsNoteCreate { 
         text: text,
-        relation: relation_kind, 
+        relation: relation_info_ref, 
         father_index: father_index,
     })
 }

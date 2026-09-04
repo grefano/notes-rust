@@ -15,6 +15,11 @@ pub struct Relation {
     pub note_first: NoteRef, 
     pub note_second: NoteRef,
 }
+pub type RelationRef = usize;
+pub fn get_relation_by_ref<'a>(r: RelationRef, relations: &'a Vec<RelationInfo>) -> &'a RelationInfo {
+    &relations[r]
+    
+}
 
 #[derive(Debug)]
 pub struct RelationInfo {
@@ -32,23 +37,24 @@ pub struct IArgsNoteCreate<T, R, F> {
     pub relation: R,
     pub father_index: F,
 }
-pub type ArgsNoteCreate <'a> = IArgsNoteCreate<String, Option<&'a RelationInfo>, Option<usize>>;
-pub fn create_note(ArgsNoteCreate {text, relation: relation_kind, father_index}: ArgsNoteCreate) -> Option<usize>{
+pub type ArgsNoteCreate = IArgsNoteCreate<String, Option<RelationRef>, Option<usize>>;
+pub fn create_note(ArgsNoteCreate {text, relation: relation_info, father_index}: ArgsNoteCreate) -> Option<usize>{
 
     let mut notes = NOTES.lock().unwrap();
     let relations_infos = RELATIONS_INFOS.lock().unwrap();
 
     println!("note: {:?}", text);
-    println!("relation: {:?}", relation_kind);
+    println!("relation: {:?}", relation_info);
     println!("father: {:?}", father_index);
 
 
-    if let Some(relation_kind) = relation_kind {
+    if let Some(relation_info) = relation_info {
         if let Some(father_ref) = father_index {
             let rel = Relation { note_first: father_ref, note_second: notes.iter().count()}; // FIXME: assuming note_second is the last element
 
             assert!(rel.note_first != rel.note_second);
-            relation_kind.registry.borrow_mut().push(rel.clone());
+            let relation_info_obj = get_relation_by_ref(relation_info, &relations_infos);
+            relation_info_obj.registry.borrow_mut().push(rel.clone());
         }
     }
 

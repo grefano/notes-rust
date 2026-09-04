@@ -1,5 +1,6 @@
 
-// TODO: clean ui.rs up
+// TODO: fix 'lock(), eval(&lock), createnote{lock()}'
+// ? arc ? relationRef
 
 // qual datastructure usar pra guardar as notas sem reallocar o vetor o tempo inteiro?
 // lista encadeada: o encadeamento representaria oq? se for a relação text-after, e quanto as notas fora 

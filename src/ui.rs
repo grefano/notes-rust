@@ -1,6 +1,4 @@
 
-use std::io;
-
 use crate::{model::*, print_note};
 
 pub struct CtxUI {
