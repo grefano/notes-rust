@@ -27,6 +27,7 @@ pub struct RelationInfo {
     pub registry: RefCell<Vec<Relation>>,
 
 }
+pub type RelationInfoRef = usize;
 pub static NOTES: LazyLock<Mutex<Vec<Note>>> = LazyLock::new(|| {Mutex::new(Vec::new())});
 pub static RELATIONS_INFOS: LazyLock<Mutex<Vec<RelationInfo>>> = LazyLock::new(|| Mutex::new(Vec::new()));
 
@@ -65,3 +66,21 @@ pub fn create_note(ArgsNoteCreate {text, relation: relation_info, father_index}:
 
     Some(notes.iter().count())
 }
+
+
+pub fn note_exists(note: NoteRef) -> bool {
+    let notes = NOTES.lock().unwrap();
+    note < notes.iter().count()
+}
+pub fn relation_info_exists(relation_info: RelationInfoRef) -> bool {
+    let relations_infos = RELATIONS_INFOS.lock().unwrap();
+    relation_info < relations_infos.iter().count()
+}
+
+
+pub fn get_relation_info_by_name<'a>(name: String) -> Option<RelationInfoRef> {
+    let relations_infos = RELATIONS_INFOS.lock().unwrap();
+    relations_infos.iter().position(move |x|  x.name == name)
+
+}
+

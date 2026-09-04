@@ -1,20 +1,16 @@
 
-use crate::{model::*, print_note};
+// this should be completely decoupled to UI implementations such as iced or cli
+// and instead those implementations should call this.
+// Because its only responsibility is to handle how user actions change UI state
+
+use crate::{model::*};
 
 pub struct CtxUI {
     pub selected_note: NoteRef,
 }
 
 impl CtxUI {
-    pub fn show_notes(&self) {
-        let notes = NOTES.lock().unwrap();
-        for n in notes.iter() {
-            println!("- {}", n.text)
-
-        }
-    }
     pub fn create_note(&mut self, args: ArgsNoteCreate) {
-
         if let Some(n) = create_note(args){
             self.selected_note = n;
         }

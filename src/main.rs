@@ -17,15 +17,18 @@ main_clivis -> command line output vistiro
 
 ? compilador de CLI faz sentido? existe algo no algoritmo de parsing q poderia ser otimizado em runtime mas não em compiletime (qnd os programadores ainda não decidiram como vai ser a estrutura de comandos) ? não é pra presumir q o user digitou certo
 */
-
-use iced::widget::{Column, button, text, column};
+mod model;
+use crate::gui_iced::gui_loop;
+use crate::model::*;
 
 mod cli;
 use crate::cli::*;
+mod cli_menu;
+mod cli_note_creation;
+
 mod ui;
+mod gui_iced;
 use crate::ui::*;
-mod model;
-use crate::model::*;
 
 
 use std::{cell::RefCell};
@@ -80,72 +83,6 @@ pub fn print_notes_by_relation(note: NoteRef, notes: &Vec<Note>, relation_info: 
         println!("- {}", note_second.text);
         first = r.note_second;
 
-    }
-}
-#[derive(Debug, Clone, Copy)]
-enum Message {
-    Increment,
-    Decrement,
-}
-#[derive(Default)]
-struct Counter {
-    value: i64,
-}
-impl Counter {
-
-    fn view(&self) -> Column<Message> {
-        // The buttons
-        let increment = button("+").on_press(Message::Increment);
-        let decrement = button("-").on_press(Message::Decrement);
-
-        // The number
-        let counter = text(self.value);
-
-        // The layout
-        column![increment, counter, decrement]
-
-    }
-    fn update(&mut self, message: Message, ) {
-        match message {
-            Message::Increment => {
-                self.value += 1;
-            }
-            Message::Decrement => {
-                self.value -= 1;
-            }
-        }
-    }
-}
-
-
-fn cli_loop() {
-
-    let mut ctx_ui = CtxUI { selected_note: 0 };
-    loop {
-        ui_prompt();
-        let in_options = input_option();
-        let option = UIOption::try_from(in_options);
-
-        dbg!(&option);
-
-
-        if let Ok(o) = option {
-            dbg!(&o);
-            if run_cli_input_option(o, &mut ctx_ui) == false {
-                println!("quit");
-                return;
-            }
-        } else {
-            println!("invalid option");
-        }
-
-    }
-}
-
-fn gui_loop() {
-    loop{
-
-        iced::run("title",Counter::update, Counter::view);
     }
 }
 
