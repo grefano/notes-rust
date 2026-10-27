@@ -28,7 +28,6 @@ mod cli_note_creation;
 
 mod ui;
 mod gui_iced;
-use crate::ui::*;
 
 
 use std::{cell::RefCell};
@@ -57,7 +56,7 @@ pub fn print_note<'a>(note: &Note, notes: &Vec<Note>, relations_infos: &'a Vec<R
     } 
 }
 
-pub fn create_sample_notes_and_relations<'a>(){
+pub fn create_sample_notes_and_relations(){
 
     let mut notes = NOTES.lock().unwrap();
     let mut relations_infos = RELATIONS_INFOS.lock().unwrap();

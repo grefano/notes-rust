@@ -63,8 +63,9 @@ pub fn run_cli_input_option(option: UIOption, ui: &mut CtxUI) -> bool {
         UIOption::CreateNote => {
             let args_raw = input_note_creation_scan();
             let args = validate_note_creation_args(args_raw);
-            if let Ok(args) = args {
-                ui.create_note(args);
+            match args {
+                Ok(a) => ui.create_note(a),
+                Err(e) => println!("argumento inválido: {}", e),
             }
         },
         UIOption::RelationUp => {
