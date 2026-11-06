@@ -1,57 +1,70 @@
 
-use iced::{Fill, Font, Theme, widget::{Column, Text, button, column, container, text}};
+use iced::{Color, Element, Fill, Font, Length, Renderer, Size, Theme,
+    advanced::{layout, renderer},
+    widget::{Column, Rule, Text, button, column,
+    container::{self, layout}, text}
+};
+use crate::model::{NOTES};
+use iced::advanced::Widget;
+
 
 #[derive(Debug, Clone, Copy)]
 enum Message {
-    Increment,
-    Decrement,
+    //Quit,
 }
-#[derive(Default)]
-struct Counter {
-    value: i64,
-}
-impl Counter {
 
-    fn view(&self) -> Column<Message> {
-        // The buttons
-        let increment = button("+").on_press(Message::Increment);
-        let decrement = button("-").on_press(Message::Decrement);
-
-        // The number
-        let counter = text(self.value);
-
-        // The layout
-        column![increment, counter, decrement]
-
-    }
-    fn update(&mut self, message: Message) {
-        match message {
-            Message::Increment => {
-                self.value += 1;
-            }
-            Message::Decrement => {
-                self.value -= 1;
-            }
-        }
-    }
-}
 
 
 #[derive(Default)]
-struct Note {
-    text: String,
-}
-impl Note {
-    fn view(&self) -> Column<Message> {
-        column![]
-
+struct Caret { }
+impl Caret {
+    fn view(&self) -> Element<'_, Message> {
+        text("Hello").into()
+        
     }
     fn update(&mut self, message: Message) {
+    }
+
+}
+impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer> for Caret where Renderer: renderer::Renderer {
+
+    fn size(&self) -> iced::Size<iced::Length> {
+        Size::new(Length::Fixed(2.0), Length::Fixed(2.0))
+        
+    }
+    fn layout(
+        &mut self,
+        tree: &mut iced::advanced::widget::Tree,
+        renderer: &Renderer,
+        limits: &iced::advanced::layout::Limits,
+    ) -> iced::advanced::layout::Node
+    {
+        layout::atomic(limits, Length::Fixed(2.0), Length::Fixed(2.0))
+        
+    }
+    fn draw(
+        &self,
+        tree: &iced::advanced::widget::Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &iced::advanced::renderer::Style,
+        layout: iced::advanced::Layout<'_>,
+        cursor: iced::advanced::mouse::Cursor,
+        viewport: &iced::Rectangle,
+    )
+    {
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds: layout.bounds(),
+                ..Default::default()
+            }
+            
+            , Color::BLACK, );
+
         
     }
 
 }
-
 
 #[derive(Default)]
 struct IcedGui {}
@@ -60,10 +73,10 @@ impl IcedGui {
 
         let mut col = column!();
         // The layout
-        for _ in 0..10 {
+        for note in NOTES.lock().unwrap().iter() {
             col = col.push(
-                text("aetlaetjae").font(Font::MONOSPACE)
-                .size(30).line_height(1.5).width(Fill).height(Fill).center()
+                text(note.text.clone()).font(Font::DEFAULT)
+                .size(24).line_height(1.0).width(Fill).height(Fill).center()
 
             );
             
